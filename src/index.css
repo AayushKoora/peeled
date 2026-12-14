@@ -1,0 +1,13 @@
+:root { font-family: system-ui, sans-serif; color: #1d1d1f; background: #fbf7ef; }
+body { margin: 0; }
+main, .run { max-width: 640px; margin: 0 auto; padding: 24px; text-align: center; }
+button { font: inherit; padding: 8px 16px; margin: 4px; border-radius: 8px; border: 1px solid #999; background: #fff; cursor: pointer; }
+button.big { font-size: 1.4rem; padding: 12px 32px; background: #ffd23f; border-color: #c9a000; }
+.hud { display: flex; justify-content: space-between; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.plate { margin: 48px auto 16px; padding: 24px; background: #fff; border-radius: 16px; font-size: 3rem; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0002; }
+.buffer { font-size: 2.5rem; min-height: 3rem; font-variant-numeric: tabular-nums; }
+.hint, .muted { color: #666; }
+.ok { color: #1565c0; } .bad { color: #c62828; font-weight: bold; }
+table { margin: 16px auto; border-collapse: collapse; }
+td, th { padding: 4px 12px; border-bottom: 1px solid #ddd; }
+ol { display: inline-block; text-align: left; }
