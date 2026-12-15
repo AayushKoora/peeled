@@ -11,3 +11,26 @@ button.big { font-size: 1.4rem; padding: 12px 32px; background: #ffd23f; border-
 table { margin: 16px auto; border-collapse: collapse; }
 td, th { padding: 4px 12px; border-bottom: 1px solid #ddd; }
 ol { display: inline-block; text-align: left; }
+
+/* ---- run screen (stage 2) ---- */
+html, body, #root { height: 100%; }
+.run-screen { position: fixed; inset: 0; display: flex; flex-direction: column; background: #3e2716;
+  overscroll-behavior: none; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  padding-bottom: env(safe-area-inset-bottom); }
+.stage { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; }
+.stage canvas { display: block; position: absolute; inset: 0; }
+.pad { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px;
+  background: #2a1a0e; touch-action: manipulation; }
+.pad button { margin: 0; height: clamp(48px, 7.5vh, 64px); font-size: 1.6rem; font-weight: 700; border: 0;
+  border-radius: 10px; background: #fffaf0; color: #2a1a0e; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; }
+.pad button:active { background: #ffd23f; }
+.pad button:focus-visible { outline: 3px solid #1f6fd1; outline-offset: 2px; }
+.pad .pad-zero { grid-column: span 2; }
+.pad .pad-del { background: #e9dcc4; }
+.checking, .run-error { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #fff;
+  font-size: 1.4rem; text-shadow: 0 2px 4px #000; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.settings label { display: block; margin: 8px 0; }
+details { margin-top: 16px; }
+.loading { text-align: center; margin-top: 40vh; color: #666; }

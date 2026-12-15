@@ -1,81 +1,128 @@
-// Stage 1: plain-HTML run screen. Stage 2 replaces the drawing with PixiJS; the controller stays.
-// Per-frame values (timer, problem, buffer) are written straight to the DOM so the next problem
-// is on screen in the same frame as the solving keystroke (§3.4, §10.2).
+// Stage 2 run screen: PixiJS canvas for the run, HTML number pad on phones.
+// One requestAnimationFrame loop drives the controller and then renders, so a solve's
+// next problem is drawn in the very next frame (§3.4, §10.2).
 import { useEffect, useRef, useState } from 'react';
 import { RunController, type Phase } from './runController';
+import { RunScene } from './pixi/scene';
+import { NumberPad } from './NumberPad';
+import { comboSolve, comboThreshold, createCombo, loadRecentMeans, recordRunMean } from './combo';
+import { playCountdown, playSlice, playTick, playTier, playWrong, startMusic, stopMusic } from './audio';
 import { GEN_VERSION } from '../game/problems';
-import type { KeyLog } from '../game/engine';
+import type { InputDevice, KeyLog } from '../game/engine';
+import { prefersReducedMotion, type Settings } from '../lib/settings';
 
 export interface FinishedRun {
-  seed: number; genVersion: number; log: KeyLog;
-  localScore: number; replayScore: number; finalScore: number;
+  seed: number; genVersion: number; log: KeyLog; device: InputDevice | null;
+  localScore: number; replayScore: number; finalScore: number; bestCombo: number;
 }
 
-export function RunScreen({ seed, onDone }: { seed: number; onDone: (r: FinishedRun) => void }) {
+const usePad = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+export function RunScreen({ seed, settings, onDone }: {
+  seed: number; settings: Settings; onDone: (r: FinishedRun) => void;
+}) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const problemEl = useRef<HTMLDivElement>(null);
-  const bufferEl = useRef<HTMLDivElement>(null);
-  const timerEl = useRef<HTMLDivElement>(null);
-  const scoreEl = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  const [showPad] = useState(usePad);
+  const host = useRef<HTMLDivElement>(null);
+  const live = useRef<HTMLDivElement>(null);
+  const padKey = useRef<(k: string, ts: number) => void>(() => {});
 
   useEffect(() => {
+    let disposed = false;
+    let scene: RunScene | null = null;
+    let raf = 0;
     const run = new RunController({ genVersion: GEN_VERSION, seed });
-    const draw = () => {
-      const e = run.engine;
-      if (run.phase === 'running') {
-        problemEl.current!.textContent = `${e.problem.text} =`;
-        bufferEl.current!.textContent = e.buffer || ' ';
-      }
-      scoreEl.current!.textContent = String(e.solves.length);
-    };
+    const combo = createCombo(comboThreshold(loadRecentMeans()));
+    let lastCount = -1;
+
+    const announce = () => { if (live.current) live.current.textContent = `${run.engine.problem.text} equals`; };
 
     const offPhase = run.onPhase(() => {
       setPhase(run.phase);
+      if (run.phase === 'running') { void startMusic(); }
+      if (run.phase === 'ending') stopMusic();
       if (run.phase === 'results' && run.results) {
-        onDone({ seed, genVersion: GEN_VERSION, log: run.log, ...run.results });
+        const s = run.engine.solves;
+        if (s.length) recordRunMean(s.reduce((a, x) => a + x.ms, 0) / s.length);
+        onDone({ seed, genVersion: GEN_VERSION, log: run.log, device: run.device, bestCombo: combo.best, ...run.results });
       }
     });
 
-    let raf = 0;
-    const loop = (now: number) => {
-      run.frame(now);
-      if (run.phase === 'countdown') {
-        problemEl.current!.textContent = String(Math.ceil(run.countdownLeft(now) / 1000));
+    const press = (key: string, ts: number, device: InputDevice) => {
+      if (!scene || run.phase !== 'running') return;
+      const before = run.engine.wrong;
+      const solved = run.key(ts, key, device);
+      if (solved) {
+        const now = performance.now();
+        scene.slice(now);
+        scene.showProblem(run.engine.problem.text, now);
+        scene.setScore(run.engine.solves.length);
+        const up = comboSolve(combo, solved.ms);
+        scene.setCombo(combo.count, up, now);
+        playSlice(0.9 + Math.random() * 0.25);
+        if (up) playTier();
+        announce();
       } else {
-        draw();
+        scene.setBuffer(run.engine.buffer);
+        if (run.engine.wrong > before) { scene.wrong(); playWrong(); }
       }
-      timerEl.current!.textContent = String(Math.ceil(run.timeLeft(now) / 1000));
-      if (run.phase === 'countdown' || run.phase === 'running') raf = requestAnimationFrame(loop);
     };
+    padKey.current = (k, ts) => press(k, ts, 'touch');
 
     const onKey = (ev: KeyboardEvent) => {
       if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const k = ev.key === 'Backspace' ? 'B' : ev.key;
       if (k !== 'B' && !(k.length === 1 && k >= '0' && k <= '9')) return;
       ev.preventDefault();
-      run.key(ev.timeStamp, k, 'keyboard');
-      draw();
+      press(k, ev.timeStamp, 'keyboard');
     };
 
-    window.addEventListener('keydown', onKey);
-    raf = requestAnimationFrame((now) => { run.beginCountdown(now); loop(now); });
+    const loop = (now: number) => {
+      if (!scene) return;
+      const was = run.phase;
+      run.frame(now);
+      if (run.phase === 'countdown') {
+        const n = Math.ceil(run.countdownLeft(now) / 1000);
+        if (n !== lastCount) { lastCount = n; scene.showCountdown(n); playCountdown(false); }
+      } else if (was === 'countdown' && run.phase === 'running') {
+        scene.showProblem(run.engine.problem.text, now); // this frame is t = 0
+        playCountdown(true);
+        announce();
+      }
+      const left = run.phase === 'countdown' ? 120_000 : run.timeLeft(now);
+      if (scene.setTime(left) && run.phase === 'running') playTick(left <= 5000);
+      scene.render(now, run.phase === 'running' ? left : 0);
+      if (run.phase === 'countdown' || run.phase === 'running') raf = requestAnimationFrame(loop);
+    };
+
+    RunScene.create(host.current!, { settings, reducedMotion: prefersReducedMotion(settings) })
+      .then((s) => {
+        if (disposed) { s.destroy(); return; }
+        scene = s;
+        window.addEventListener('keydown', onKey);
+        raf = requestAnimationFrame((now) => { run.beginCountdown(now - 1); loop(now); });
+      })
+      .catch((e) => { console.error(e); if (!disposed) setFailed(true); });
+
     return () => {
+      disposed = true;
       offPhase();
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', onKey);
+      stopMusic();
+      scene?.destroy();
     };
-  }, [seed, onDone]);
+  }, [seed, settings, onDone]);
 
   return (
-    <div className="run" data-phase={phase}>
-      <div className="hud">
-        <div>Time <span ref={timerEl} data-testid="timer">120</span></div>
-        <div>Score <span ref={scoreEl} data-testid="score">0</span></div>
-      </div>
-      <div className="plate" ref={problemEl} data-testid="problem">3</div>
-      <div className="buffer" ref={bufferEl} data-testid="buffer">&nbsp;</div>
-      {phase === 'countdown' && <p className="hint">Type answers with the number keys. No Enter needed.</p>}
-      {(phase === 'ending' || phase === 'submitting') && <p className="hint">Checking…</p>}
+    <div className={`run-screen${showPad ? ' with-pad' : ''}`} data-phase={phase}>
+      <div className="stage" ref={host} data-testid="stage" />
+      <div className="sr-only" aria-live="polite" ref={live} />
+      {failed && <p className="run-error">This browser couldn't start the game graphics. Try another browser.</p>}
+      {(phase === 'ending' || phase === 'submitting') && <p className="checking">Checking…</p>}
+      {showPad && <NumberPad onKey={(k, ts) => padKey.current(k, ts)} />}
     </div>
   );
 }
+
