@@ -1,0 +1,14 @@
+<!--
+  Supabase → Authentication → Emails → Templates → "Magic Link" (§12.1, §12.2 step 3).
+  Subject: Your Peeled sign-in code
+  Paste everything below this comment into the message body, on both projects.
+  The link only opens a page with a "Sign in to Peeled" button; the tap uses the token,
+  so email scanners that pre-open links can't spend it.
+-->
+<h2 style="font-family:sans-serif">Sign in to Peeled</h2>
+<p style="font-family:sans-serif">Your code:</p>
+<p style="font-family:monospace;font-size:28px;letter-spacing:6px;font-weight:bold">{{ .Token }}</p>
+<p style="font-family:sans-serif">Type it on the sign-in screen, or use this button on any device:</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
+  style="display:inline-block;padding:12px 20px;background:#ffd23f;color:#2a1a0e;border-radius:10px;font-family:sans-serif;font-weight:bold;text-decoration:none">Sign in to Peeled</a></p>
+<p style="font-family:sans-serif;color:#6b5a4a;font-size:13px">If you didn't ask for this, you can ignore this email.</p>

@@ -2,7 +2,7 @@
 // One requestAnimationFrame loop drives the controller and then renders, so a solve's
 // next problem is drawn in the very next frame (§3.4, §10.2).
 import { useEffect, useRef, useState } from 'react';
-import { RunController, type Phase } from './runController';
+import { RunController, type Phase, type Submitter } from './runController';
 import { RunScene } from './pixi/scene';
 import { NumberPad } from './NumberPad';
 import { comboSolve, createCombo } from './combo';
@@ -18,8 +18,11 @@ export interface FinishedRun {
 
 const usePad = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-export function RunScreen({ seed, settings, comboThresholdMs, onDone }: {
-  seed: number; settings: Settings; comboThresholdMs: number; onDone: (r: FinishedRun) => void;
+export function RunScreen({ seed, genVersion = GEN_VERSION, settings, comboThresholdMs, submit, onDone }: {
+  seed: number; genVersion?: number; settings: Settings; comboThresholdMs: number;
+  /** Signed-in runs: sends the log to submit-run (retried until acknowledged). */
+  submit?: Submitter;
+  onDone: (r: FinishedRun) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [failed, setFailed] = useState(false);
@@ -32,7 +35,7 @@ export function RunScreen({ seed, settings, comboThresholdMs, onDone }: {
     let disposed = false;
     let scene: RunScene | null = null;
     let raf = 0;
-    const run = new RunController({ genVersion: GEN_VERSION, seed });
+    const run = new RunController({ genVersion, seed, submit });
     const combo = createCombo(comboThresholdMs);
     let lastCount = -1;
 
@@ -43,7 +46,7 @@ export function RunScreen({ seed, settings, comboThresholdMs, onDone }: {
       if (run.phase === 'running') { void startMusic(); }
       if (run.phase === 'ending') stopMusic();
       if (run.phase === 'results' && run.results) {
-        onDone({ seed, genVersion: GEN_VERSION, log: run.log, device: run.device, bestCombo: combo.best, ...run.results });
+        onDone({ seed, genVersion, log: run.log, device: run.device, bestCombo: combo.best, ...run.results });
       }
     });
 
@@ -111,14 +114,14 @@ export function RunScreen({ seed, settings, comboThresholdMs, onDone }: {
       stopMusic();
       scene?.destroy();
     };
-  }, [seed, settings, comboThresholdMs, onDone]);
+    }, [seed, genVersion, settings, comboThresholdMs, submit, onDone]);
 
   return (
     <div className={`run-screen${showPad ? ' with-pad' : ''}`} data-phase={phase}>
       <div className="stage" ref={host} data-testid="stage" />
       <div className="sr-only" aria-live="polite" ref={live} />
       {failed && <p className="run-error">This browser couldn't start the game graphics. Try another browser.</p>}
-      {(phase === 'ending' || phase === 'submitting') && <p className="checking">Checking…</p>}
+      {(phase === 'ending' || phase === 'submitting') && <p className="checking">{submit ? 'Saving your run…' : 'Checking…'}</p>}
       {showPad && <NumberPad onKey={(k, ts) => padKey.current(k, ts)} />}
     </div>
   );

@@ -114,3 +114,21 @@ html, body, #root { height: 100%; }
 .checking, .run-error { position: absolute; top: 40%; left: 0; right: 0; text-align: center; color: #fff;
   font-size: 1.4rem; text-shadow: 0 2px 4px #000; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Stage 4: accounts */
+.form input:not([type]), .form input[type=email], .form input[type=text], .form input#code, .form input#uname, .form input#rename, .form input#del {
+  font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--line, #ccc); background: #fff; color: inherit; width: min(320px, 100%);
+}
+.form > label[for], .form > input { display: block; }
+.form > input { margin-bottom: 12px; }
+.code { font-size: 1.6rem; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+.error { color: #b3261e; }
+.link { background: none; border: none; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
+.turnstile { margin: 12px 0; min-height: 0; }
+.page.center { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.notice { border-left: 4px solid var(--blue); }
+.status-note { font-weight: 600; }
+.status-rejected, .status-error { color: #b3261e; }
+details.danger { margin-top: 16px; }
+details.danger summary { cursor: pointer; color: #b3261e; }
+button.danger { background: #b3261e; color: #fff; border-color: #b3261e; }

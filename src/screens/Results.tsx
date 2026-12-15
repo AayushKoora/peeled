@@ -6,21 +6,40 @@ import { buildShareText, opSpeeds, type Speed } from '../share/textCard';
 import { buildStoryImage } from '../share/storyImage';
 import { formatCountdown, useNow } from '../lib/useNow';
 import { nextMidnightCentral } from '../game/daily';
+import type { StreakView } from '../lib/api';
+
+/** What the server said about a signed-in run ('offline'/'error': saved locally or not confirmed). */
+export interface ServerResult {
+  status: 'verified' | 'flagged' | 'rejected' | 'offline' | 'error';
+  percentile?: number | null; players?: number; streak?: StreakView;
+}
+
+const STATUS_NOTE: Partial<Record<ServerResult['status'], string>> = {
+  verified: '✓ Checked and saved',
+  flagged: 'Saved. This run is waiting for a quick review before it shows on the boards.',
+  rejected: 'This run didn’t pass the checks, so it isn’t counted.',
+  offline: 'Played offline: saved on this device only, not to your account.',
+  error: 'Couldn’t confirm this run with the server. The score shown is this device’s count.',
+};
 
 const SPEED_LABEL: Record<Speed, string> = { fast: 'Fast', steady: 'Steady', slow: 'Slow', none: '—' };
 
-export function Results({ run, allRuns, settings, onAgain, onHome }: {
-  run: GuestRun; allRuns: GuestRun[]; settings: Settings; onAgain: () => void; onHome: () => void;
+export function Results({ run, server, allRuns, settings, shareCode, onAgain, onHome }: {
+  run: GuestRun; server?: ServerResult; allRuns: GuestRun[]; settings: Settings; shareCode?: string | null;
+  onAgain: () => void; onHome: () => void;
 }) {
+  const counted = !server || server.status === 'verified' || server.status === 'flagged' || server.status === 'offline';
   const now = useNow();
   const prevBest = useMemo(
     () => bestFor(allRuns.filter((r) => r.id !== run.id && r.playedAt < run.playedAt), run.mode, run.device),
     [allRuns, run]);
-  const newBest = prevBest != null && run.score > prevBest;
-  const firstRun = prevBest == null;
+  const newBest = counted && prevBest != null && run.score > prevBest;
+  const firstRun = counted && prevBest == null;
   const speeds = opSpeeds(run.summary);
   const shareInput = { mode: run.mode, dailyNumber: run.dailyNumber, device: run.device, score: run.score,
-    bestCombo: run.bestCombo, summary: run.summary, palette: settings.palette };
+    bestCombo: run.bestCombo, summary: run.summary, palette: settings.palette,
+    percentile: server?.players && server.players > 1 ? server.percentile : null,
+    shareCode: server && server.status !== 'offline' ? shareCode : null };
   const text = buildShareText(shareInput);
 
   const [copied, setCopied] = useState(false);
@@ -38,7 +57,7 @@ export function Results({ run, allRuns, settings, onAgain, onHome }: {
       setFile(f); setImgUrl(url);
     }).catch(() => setShareNote('Couldn’t draw the image on this browser.'));
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [run.id, settings.palette, newBest]);
+  }, [run.id, settings.palette, newBest, text]);
 
   const copy = () => {
     setCopied(false);
@@ -65,6 +84,11 @@ export function Results({ run, allRuns, settings, onAgain, onHome }: {
         {!newBest && prevBest != null && <span className="badge plain">Best {prevBest}</span>}
         {run.bestCombo >= 3 && <span className="badge plain">Best combo {run.bestCombo}×</span>}
       </p>
+      {server && STATUS_NOTE[server.status] && <p className={`status-note status-${server.status}`} role="status">{STATUS_NOTE[server.status]}</p>}
+      {run.mode === 'daily' && server?.players != null && (
+        <p className="muted">{server.players <= 1 ? 'First to play today!' : `Beat ${server.percentile ?? 0}% of today’s players so far.`}
+          {server.streak && server.streak.current > 0 && <> 🔥 {server.streak.current}-day streak.</>}</p>
+      )}
 
       <section className="card">
         <h2>By operation</h2>
