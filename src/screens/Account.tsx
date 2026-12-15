@@ -55,7 +55,8 @@ export function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn:
     setError('');
     setBusy(true);
     const { error } = await supabase().auth.signInWithOtp({
-      email: email.trim(), options: { shouldCreateUser: true, captchaToken: captcha ?? undefined },
+      email: email.trim(),
+      options: { shouldCreateUser: true, captchaToken: captcha ?? undefined, emailRedirectTo: location.origin },
     });
     setBusy(false);
     setCaptcha(null);
@@ -92,7 +93,7 @@ export function SignIn({ onBack, onSignedIn }: { onBack: () => void; onSignedIn:
         </form>
       ) : (
         <form className="card form" onSubmit={verify}>
-          <p>We sent a code to <b>{email}</b>. Type it here, or tap the button in the email.</p>
+          <p>We emailed <b>{email}</b>. Tap the link in the email, or type the code here if it has one.</p>
           <label htmlFor="code">Code</label>
           <input id="code" className="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}"
             maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />

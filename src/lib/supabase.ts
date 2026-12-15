@@ -8,7 +8,9 @@ let client: SupabaseClient | null = null;
 export function supabase(): SupabaseClient {
   if (!HAS_SERVER) throw new Error('no server configured');
   client ??= createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'peeled-auth' },
+    auth: { persistSession: true, autoRefreshToken: true, // true: Supabase's stock email (no custom SMTP yet) signs in with a plain link that lands
+    // here with the session in the URL. Our own template uses /auth/confirm instead (§12.1).
+    detectSessionInUrl: true, storageKey: 'peeled-auth' },
   });
   return client;
 }
