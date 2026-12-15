@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RunController, type Phase } from './runController';
 import { RunScene } from './pixi/scene';
 import { NumberPad } from './NumberPad';
-import { comboSolve, comboThreshold, createCombo, loadRecentMeans, recordRunMean } from './combo';
+import { comboSolve, createCombo } from './combo';
 import { playCountdown, playSlice, playTick, playTier, playWrong, startMusic, stopMusic } from './audio';
 import { GEN_VERSION } from '../game/problems';
 import type { InputDevice, KeyLog } from '../game/engine';
@@ -18,8 +18,8 @@ export interface FinishedRun {
 
 const usePad = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-export function RunScreen({ seed, settings, onDone }: {
-  seed: number; settings: Settings; onDone: (r: FinishedRun) => void;
+export function RunScreen({ seed, settings, comboThresholdMs, onDone }: {
+  seed: number; settings: Settings; comboThresholdMs: number; onDone: (r: FinishedRun) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [failed, setFailed] = useState(false);
@@ -33,7 +33,7 @@ export function RunScreen({ seed, settings, onDone }: {
     let scene: RunScene | null = null;
     let raf = 0;
     const run = new RunController({ genVersion: GEN_VERSION, seed });
-    const combo = createCombo(comboThreshold(loadRecentMeans()));
+    const combo = createCombo(comboThresholdMs);
     let lastCount = -1;
 
     const announce = () => { if (live.current) live.current.textContent = `${run.engine.problem.text} equals`; };
@@ -43,8 +43,6 @@ export function RunScreen({ seed, settings, onDone }: {
       if (run.phase === 'running') { void startMusic(); }
       if (run.phase === 'ending') stopMusic();
       if (run.phase === 'results' && run.results) {
-        const s = run.engine.solves;
-        if (s.length) recordRunMean(s.reduce((a, x) => a + x.ms, 0) / s.length);
         onDone({ seed, genVersion: GEN_VERSION, log: run.log, device: run.device, bestCombo: combo.best, ...run.results });
       }
     });
@@ -113,7 +111,7 @@ export function RunScreen({ seed, settings, onDone }: {
       stopMusic();
       scene?.destroy();
     };
-  }, [seed, settings, onDone]);
+  }, [seed, settings, comboThresholdMs, onDone]);
 
   return (
     <div className={`run-screen${showPad ? ' with-pad' : ''}`} data-phase={phase}>
