@@ -15,7 +15,10 @@ export async function freshDatabase(): Promise<{ db: Db; client: pg.Client; drop
   await admin.query(`create database ${name}`);
   const client = new pg.Client({ ...base, database: name });
   await client.connect();
-  await client.query(readFileSync(join(ROOT, 'scripts/sqltest/supabase_stub.sql'), 'utf8'));
+  // Drop the psql-only \if block: run as a new Supabase project (no automatic table grants),
+  // the stricter of the two defaults, so sql/04_grants.sql must do its job.
+  const stub = readFileSync(join(ROOT, 'scripts/sqltest/supabase_stub.sql'), 'utf8').replace(/^\\if[\s\S]*?^\\endif\n/m, '');
+  await client.query(stub);
   for (const f of readdirSync(join(ROOT, 'sql')).filter((f) => /^\d+_.*\.sql$/.test(f)).sort()) {
     await client.query(readFileSync(join(ROOT, 'sql', f), 'utf8'));
   }
