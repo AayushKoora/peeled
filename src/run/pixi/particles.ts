@@ -1,5 +1,5 @@
 // A fixed pool of particle sprites (§10.3): nothing is created or destroyed during a run.
-import { Container, Sprite, type Texture } from 'pixi.js';
+import { Container, Sprite, type BLEND_MODES, type Texture } from 'pixi.js';
 
 export const POOL_SIZE = 300;
 
@@ -23,11 +23,12 @@ export class ParticlePool {
 
   private readonly size: number;
 
-  constructor(tex: Texture, size = POOL_SIZE) {
+  constructor(tex: Texture, size = POOL_SIZE, blend: BLEND_MODES = 'normal') {
     this.size = size;
     for (let i = 0; i < size; i++) {
       const s = new Sprite(tex);
       s.anchor.set(0.5);
+      s.blendMode = blend;
       s.visible = false;
       this.view.addChild(s);
       this.ps.push({ s, live: false, vx: 0, vy: 0, g: 0, spin: 0, age: 0, life: 1, a0: 1, sc0: 1, sc1: 1, stretch: false });
